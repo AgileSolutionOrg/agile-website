@@ -19,6 +19,9 @@ async function consultar(codigo) {
 
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// medida da peça com a espessura (a menor) sempre por último: "1827 × 18 × 400" vira "1827 × 400 × 18"
+const medida = d => { const v = String(d || "").split("×").map(x => x.trim()); if (v.length !== 3 || v.some(x => isNaN(+x))) return String(d || "");
+  const i = v.reduce((m, x, k) => +x < +v[m] ? k : m, 2); return [...v.filter((x, k) => k !== i), v[i]].join(" × "); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cache = {};
 let ped = null, movel = null, sel = null, grupoSel = [], aviso = "", portasOcultas = false;
@@ -146,7 +149,7 @@ function frasePosicao(p) {
   return p.onde + (p.solo && p.iguais > 1 ? ` Esta é a ${p.iguaisN}ª de ${p.iguais} peças iguais neste pedido.` : "");
 }
 function ficha(p) {
-  return [["Descrição", p.desc], ["Medida", p.dim + " mm"], ["Desenho", p.des], ["Código", p.cod], ["Peça Promob", p.id], ["Pedido", ped.pedido + (ped.ambiente ? " · " + ped.ambiente : "")]]
+  return [["Descrição", p.desc], ["Medida", medida(p.dim) + " mm"], ["Desenho", p.des], ["Código", p.cod], ["Peça Promob", p.id], ["Pedido", ped.pedido + (ped.ambiente ? " · " + ped.ambiente : "")]]
     .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
 }
 async function render() {
@@ -166,9 +169,13 @@ async function render() {
     else if (alvo && todas.some(p => (p.anc || []).includes(alvo))) {
       const f = todas.filter(p => (p.anc || []).includes(alvo)); id = f[0].id; grupoSel = f.map(p => p.id);
       aviso = "Esta etiqueta é do conjunto \u201c" + ((ped.indice || {})[alvo] || "conjunto") + "\u201d: as " + f.length + " peças dele estão marcadas.";
-    } else aviso = alvo && (ped.indice || {})[alvo]
-      ? "Etiqueta de \u201c" + ped.indice[alvo] + "\u201d. É ferragem, acessório ou gaveta que já vem montada: não tem lugar no móvel."
-      : "Etiqueta do pedido " + ped.pedido + " sem peça com desenho.";
+    } else if (alvo && (ped.indice || {})[alvo]) {
+      const nm = ped.indice[alvo];
+      // peça de gaveta (lateral, fundo ou frente da gaveta) o montador monta; ferragem e acessório não têm lugar no móvel
+      aviso = /gaveta/i.test(nm)
+        ? "Etiqueta de \u201c" + nm + "\u201d. É peça de GAVETA (lateral, fundo ou frente da gaveta): monte a gaveta com as outras peças dela e depois encaixe no móvel. O lugar da gaveta no móvel ainda não aparece aqui."
+        : "Etiqueta de \u201c" + nm + "\u201d. É ferragem ou acessório: não tem lugar no móvel.";
+    } else aviso = "Etiqueta do pedido " + ped.pedido + " sem peça com desenho.";
   }
   if (id) for (const m of ped.moveis) { const p = m.pecas.find(q => q.id === id && !ctx(q)); if (p) { sel = p; movel = m; break; } }
   if (!movel) movel = ped.moveis.find(m => m.caixa && proprias(m).length) || ped.moveis.find(m => proprias(m).length) || ped.moveis[0];
@@ -190,7 +197,7 @@ async function render() {
   $("#cnt").textContent = `Pedido ${ped.pedido} · ${movel.nome}` + (sel && !movel.solo ? ` · peça ${idx} de ${lst.length}` : "");
   $("#nome").textContent = sel ? sel.nome : "Leia a etiqueta da peça";
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
-  if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + sel.dim + " mm)"; $("#nome").appendChild(m); }
+  if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
   $("#onde").textContent = aviso && !sel ? aviso : sel ? frasePosicao(sel) + (aviso ? " " + aviso : "") : "Ou toque numa etiqueta abaixo para simular a leitura.";
   if (cb && !sel) $("#nome").textContent = "Etiqueta " + cb;
   $(".view").hidden = !!(cb && !sel);
@@ -211,7 +218,7 @@ async function render() {
   $("#desenho").hidden = !temDes; $("#desenho").classList.remove("grande");
   if (temDes) { $("#desenhoImg").src = (doPortal(ped.pedido) ? API + "desenho/" : "desenhos/") + sel.des + ".png"; $("#desenhoCap").textContent = "Desenho " + sel.des + " · toque para ampliar"; }
   $("#dLista").hidden = !!movel.solo;
-  $("#lista").innerHTML = lst.map((p, i) => `<div class="row${sel === p ? " on" : ""}" tabindex="0" role="button" data-id="${p.id}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="sw" style="background:${sel === p ? "var(--red)" : ehFrente(p) || p.solo ? "var(--orion)" : "var(--mdf)"}"></span>${esc(p.nome)}${p.dim ? ` <small>(${esc(p.dim)})</small>` : ""}${p.box ? "" : " <small>(sem 3D)</small>"}</div>`).join("");
+  $("#lista").innerHTML = lst.map((p, i) => `<div class="row${sel === p ? " on" : ""}" tabindex="0" role="button" data-id="${p.id}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="sw" style="background:${sel === p ? "var(--red)" : ehFrente(p) || p.solo ? "var(--orion)" : "var(--mdf)"}"></span>${esc(p.nome)}${p.dim ? ` <small>(${esc(medida(p.dim))})</small>` : ""}${p.box ? "" : " <small>(sem 3D)</small>"}</div>`).join("");
   document.title = sel ? `${sel.nome} | Romanzza Montagem` : "Romanzza Montagem";
   $("#bLerTxt").textContent = mont ? "Ler outra etiqueta" : "Ler etiqueta";
   paint();
@@ -244,7 +251,7 @@ function folha() {
     <div class="lbl" tabindex="0" role="button" data-id="${p.id}"${cb ? ` data-cb="${cb}"` : ""} aria-label="Etiqueta ${esc(p.nome)}${cb ? " " + cb : ""}">
       <div class="lbl-top"><span>ROMANZZA</span><span>PED ${ped.pedido}</span></div>
       <div class="t">${esc(p.desc)}</div>
-      <div class="lbl-info">${esc(m.nome)} · ${esc(p.dim)} mm<br>DES ${esc(p.des)}</div>
+      <div class="lbl-info">${esc(m.nome)} · ${esc(medida(p.dim))} mm<br>DES ${esc(p.des)}</div>
       ${cb ? `<div class="lbl-bar">${barras(cb)}</div><div class="lbl-cb">${cb}</div>` : (doPortal(ped.pedido) ? "" : `<div class="lbl-sem">etiqueta real só nos pedidos 120949, 120407 e 120252</div>`)}
     </div>`;
   };
