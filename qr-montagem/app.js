@@ -145,11 +145,11 @@ function irPeca(id) { const h = "#" + ped.pedido + "-p" + id; if (location.hash 
 
 // ---------- tela ----------
 function frasePosicao(p) {
-  if (!p.onde) return "Peça sem regra de posição ainda: veja os detalhes.";
-  return p.onde + (p.solo && p.iguais > 1 ? ` Esta é a ${p.iguaisN}ª de ${p.iguais} peças iguais neste pedido.` : "");
+  if (!p.onde) return t("Peça sem regra de posição ainda: veja os detalhes.");
+  return tOnde(p.onde) + (p.solo && p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
 }
 function ficha(p) {
-  return [["Descrição", p.desc], ["Medida", medida(p.dim) + " mm"], ["Desenho", p.des], ["Código", p.cod], ["Peça Promob", p.id], ["Pedido", ped.pedido + (ped.ambiente ? " · " + ped.ambiente : "")]]
+  return [[t("Descrição"), p.desc], [t("Medida"), medida(p.dim) + " mm"], [t("Desenho"), p.des], [t("Código"), p.cod], [t("Peça Promob"), p.id], [t("Pedido"), ped.pedido + (ped.ambiente ? " · " + ped.ambiente : "")]]
     .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
 }
 async function render() {
@@ -158,7 +158,9 @@ async function render() {
   document.body.classList.toggle("entrada", entrada);
   if (entrada) { document.body.classList.remove("montador"); document.title = "Romanzza Montagem"; return; }
   const n = pedidoAtual();
-  try { ped = await carregar(n); } catch (e) { $("#avisoOrigem").hidden = true; $("#avisoAssist").hidden = true; $("#avisoIrmao").hidden = true; $("#nome").textContent = "Pedido não encontrado"; $("#onde").textContent = "Confira o link ou leia a etiqueta de novo."; return; }
+  try { ped = await carregar(n); } catch (e) { $("#avisoOrigem").hidden = true; $("#avisoAssist").hidden = true; $("#avisoIrmao").hidden = true; $("#nome").textContent = t("Pedido não encontrado"); $("#onde").textContent = t("Confira o link ou leia a etiqueta de novo."); return; }
+  // pedido de exportação abre na língua do país (o agente grava "idioma"); a escolha do montador vale mais
+  const lg = idiomaEscolhido(ped); if (lg !== idioma) aplicarIdioma(lg);
   let id = pecaAtual(); const cb = etiquetaAtual();
   sel = null; movel = null; grupoSel = []; aviso = "";
   if (cb) {
@@ -168,14 +170,14 @@ async function render() {
     if (alvo && todas.some(p => p.id === alvo)) id = alvo;
     else if (alvo && todas.some(p => (p.anc || []).includes(alvo))) {
       const f = todas.filter(p => (p.anc || []).includes(alvo)); id = f[0].id; grupoSel = f.map(p => p.id);
-      aviso = "Esta etiqueta é do conjunto \u201c" + ((ped.indice || {})[alvo] || "conjunto") + "\u201d: as " + f.length + " peças dele estão marcadas.";
+      aviso = t("Esta etiqueta é do conjunto “{0}”: as {1} peças dele estão marcadas.", (ped.indice || {})[alvo] || "conjunto", f.length);
     } else if (alvo && (ped.indice || {})[alvo]) {
       const nm = ped.indice[alvo];
       // peça de gaveta (lateral, fundo ou frente da gaveta) o montador monta; ferragem e acessório não têm lugar no móvel
       aviso = /gaveta/i.test(nm)
-        ? "Etiqueta de \u201c" + nm + "\u201d. É peça de GAVETA (lateral, fundo ou frente da gaveta): monte a gaveta com as outras peças dela e depois encaixe no móvel. O lugar da gaveta no móvel ainda não aparece aqui."
-        : "Etiqueta de \u201c" + nm + "\u201d. É ferragem ou acessório: não tem lugar no móvel.";
-    } else aviso = "Etiqueta do pedido " + ped.pedido + " sem peça com desenho.";
+        ? t("Etiqueta de “{0}”. É peça de GAVETA (lateral, fundo ou frente da gaveta): monte a gaveta com as outras peças dela e depois encaixe no móvel. O lugar da gaveta no móvel ainda não aparece aqui.", nm)
+        : t("Etiqueta de “{0}”. É ferragem ou acessório: não tem lugar no móvel.", nm);
+    } else aviso = t("Etiqueta do pedido {0} sem peça com desenho.", ped.pedido);
   }
   if (id) for (const m of ped.moveis) { const p = m.pecas.find(q => q.id === id && !ctx(q)); if (p) { sel = p; movel = m; break; } }
   if (!movel) movel = ped.moveis.find(m => m.caixa && proprias(m).length) || ped.moveis.find(m => proprias(m).length) || ped.moveis[0];
@@ -184,22 +186,22 @@ async function render() {
   document.body.classList.toggle("montador", mont);
   $("#dFicha").open = !mont; $("#dLista").open = !mont; $("#dFicha").hidden = !sel;
   montarCena(); zoom = 1;
-  const t = sel && sel.tipo;
+  const tp = sel && sel.tipo;
   if (!sel || sel.solo) { yaw = -0.55; pitch = 0.32; }
   else if (ehFrente(sel)) { yaw = -0.35; pitch = 0.2; }
-  else if (t === "lateral_e") { yaw = -1.0; pitch = 0.35; }
-  else if (t === "lateral_d") { yaw = 0.9; pitch = 0.35; }
-  else if (t === "fundo") { yaw = -2.6; pitch = 0.35; }
-  else if (t === "base_inf" || t === "rodape") { yaw = -0.45; pitch = 0.75; }
+  else if (tp === "lateral_e") { yaw = -1.0; pitch = 0.35; }
+  else if (tp === "lateral_d") { yaw = 0.9; pitch = 0.35; }
+  else if (tp === "fundo") { yaw = -2.6; pitch = 0.35; }
+  else if (tp === "base_inf" || tp === "rodape") { yaw = -0.45; pitch = 0.75; }
   else { yaw = -0.45; pitch = 0.5; }
   resize();
   const idx = lst.indexOf(sel) + 1;
-  $("#cnt").textContent = `Pedido ${ped.pedido} · ${movel.nome}` + (sel && !movel.solo ? ` · peça ${idx} de ${lst.length}` : "");
-  $("#nome").textContent = sel ? sel.nome : "Leia a etiqueta da peça";
+  $("#cnt").textContent = t("Pedido {0} · {1}", ped.pedido, tMovel(movel.nome)) + (sel && !movel.solo ? t(" · peça {0} de {1}", idx, lst.length) : "");
+  $("#nome").textContent = sel ? tNome(sel) : t("Leia a etiqueta da peça");
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
   if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
-  $("#onde").textContent = aviso && !sel ? aviso : sel ? frasePosicao(sel) + (aviso ? " " + aviso : "") : "Ou toque numa etiqueta abaixo para simular a leitura.";
-  if (cb && !sel) $("#nome").textContent = "Etiqueta " + cb;
+  $("#onde").textContent = aviso && !sel ? aviso : sel ? frasePosicao(sel) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
+  if (cb && !sel) $("#nome").textContent = t("Etiqueta {0}", cb);
   $(".view").hidden = !!(cb && !sel);
   $("#ficha").innerHTML = sel ? ficha(sel) : "";
   // pedido sem XML do Builder: o agente montou o modelo só com o Focco (peças soltas, com as medidas reais)
@@ -207,27 +209,27 @@ async function render() {
   // etiqueta de ASSISTÊNCIA TÉCNICA aberta no 3D do pedido original (o agente marca em ped.assistencias[etiqueta])
   const assist = cb && ped.assistencias ? ped.assistencias[cb] : null;
   $("#avisoAssist").hidden = !(sel && assist);
-  if (assist) $("#avisoAssist").textContent = "Assistência técnica · pedido " + assist + ". A peça aparece no móvel do pedido original " + ped.pedido + ".";
+  if (assist) $("#avisoAssist").textContent = t("Assistência técnica · pedido {0}. A peça aparece no móvel do pedido original {1}.", assist, ped.pedido);
   // móvel montado com o pedido irmão (mesmo projeto do Promob): as peças dele aparecem apagadas, só de referência
   const irmaos = [...new Set(movel.pecas.filter(ctx).map(p => p.ctx))];
   $("#avisoIrmao").hidden = !irmaos.length;
-  if (irmaos.length) $("#avisoIrmao").textContent = (irmaos.length > 1 ? "Móveis dos pedidos " + irmaos.join(", ") : "Móveis do pedido " + irmaos[0])
-    + ", do mesmo projeto, para referência. As peças apagadas não são deste pedido.";
+  if (irmaos.length) $("#avisoIrmao").textContent = (irmaos.length > 1 ? t("Móveis dos pedidos {0}", irmaos.join(", ")) : t("Móveis do pedido {0}", irmaos[0]))
+    + t(", do mesmo projeto, para referência. As peças apagadas não são deste pedido.");
   // desenho técnico da peça (o mesmo .bmp da etiqueta de produção, convertido em PNG)
   const temDes = !!(sel && sel.des && /^[A-Z_]+\d+[A-Z]$/.test(sel.des));
   $("#desenho").hidden = !temDes; $("#desenho").classList.remove("grande");
-  if (temDes) { $("#desenhoImg").src = (doPortal(ped.pedido) ? API + "desenho/" : "desenhos/") + sel.des + ".png"; $("#desenhoCap").textContent = "Desenho " + sel.des + " · toque para ampliar"; }
+  if (temDes) { $("#desenhoImg").src = (doPortal(ped.pedido) ? API + "desenho/" : "desenhos/") + sel.des + ".png"; $("#desenhoCap").textContent = t("Desenho {0} · toque para ampliar", sel.des); }
   $("#dLista").hidden = !!movel.solo;
-  $("#lista").innerHTML = lst.map((p, i) => `<div class="row${sel === p ? " on" : ""}" tabindex="0" role="button" data-id="${p.id}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="sw" style="background:${sel === p ? "var(--red)" : ehFrente(p) || p.solo ? "var(--orion)" : "var(--mdf)"}"></span>${esc(p.nome)}${p.dim ? ` <small>(${esc(medida(p.dim))})</small>` : ""}${p.box ? "" : " <small>(sem 3D)</small>"}</div>`).join("");
-  document.title = sel ? `${sel.nome} | Romanzza Montagem` : "Romanzza Montagem";
-  $("#bLerTxt").textContent = mont ? "Ler outra etiqueta" : "Ler etiqueta";
+  $("#lista").innerHTML = lst.map((p, i) => `<div class="row${sel === p ? " on" : ""}" tabindex="0" role="button" data-id="${p.id}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="sw" style="background:${sel === p ? "var(--red)" : ehFrente(p) || p.solo ? "var(--orion)" : "var(--mdf)"}"></span>${esc(tNome(p))}${p.dim ? ` <small>(${esc(medida(p.dim))})</small>` : ""}${p.box ? "" : ` <small>${t("(sem 3D)")}</small>`}</div>`).join("");
+  document.title = sel ? `${tNome(sel)} | Romanzza Montagem` : "Romanzza Montagem";
+  $("#bLerTxt").textContent = mont ? t("Ler outra etiqueta") : t("Ler etiqueta");
   paint();
   if (!mont) folha();
 }
 $("#lista").addEventListener("click", e => { const r = e.target.closest(".row"); if (r) { irPeca(r.dataset.id); scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } });
 $("#lista").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.id) irPeca(e.target.dataset.id); });
 $("#bReset").onclick = () => { zoom = 1; yaw = -0.55; pitch = 0.32; placeCam(); };
-$("#bPortas").onclick = () => { portasOcultas = !portasOcultas; $("#bPortas").textContent = portasOcultas ? "Mostrar portas" : "Esconder portas"; paint(); };
+$("#bPortas").onclick = () => { portasOcultas = !portasOcultas; $("#bPortas").textContent = portasOcultas ? t("Mostrar portas") : t("Esconder portas"); paint(); };
 addEventListener("hashchange", render);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
 new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -288,28 +290,28 @@ async function abrirEtiqueta(txt, sessao) {
     // o mesmo desenho (ex. prateleira padrão) existe em vários pedidos: primeiro o pedido que já está aberto
     const peca = d => d && d.moveis.flatMap(m => m.pecas).find(x => (x.des || "").toUpperCase() === D);
     if (aberto) { const p = peca(await carregar(aberto).catch(() => null)); if (p) { if (!vale()) return false; location.hash = aberto + "-p" + p.id; return true; } }
-    $("#scanMsg").textContent = "Consultando o desenho " + D + "…";
+    $("#scanMsg").textContent = t("Consultando o desenho {0}…", D);
     const e = await consultar(D);
     if (e && e.pedido) { if (!vale()) return false; location.hash = e.pedido + "-p" + e.alvo; return true; }
     for (const pd of naoAberto()) {
       const p = peca(await carregar(pd).catch(() => null));
       if (p) { if (!vale()) return false; location.hash = pd + "-p" + p.id; return true; }
     }
-    $("#scanMsg").textContent = e === undefined && !navigator.onLine ? "Sem internet para consultar o desenho " + D + "."
-      : "Não achei a peça do desenho " + D + ". Leia o código de barras ou digite o número da etiqueta.";
+    $("#scanMsg").textContent = e === undefined && !navigator.onLine ? t("Sem internet para consultar o desenho {0}.", D)
+      : t("Não achei a peça do desenho {0}. Leia o código de barras ou digite o número da etiqueta.", D);
     return false;
   }
   const cb = (txt.match(/\d{8,}/) || [txt.replace(/\D/g, "")])[0];
   if (!cb) return false;
   const n = cb.padStart(10, "0");
   if (aberto && cache[aberto] && cache[aberto].etiquetas[n]) { if (!vale()) return false; location.hash = aberto + "-e" + n; return true; }
-  $("#scanMsg").textContent = "Consultando a etiqueta " + n + "…";
+  $("#scanMsg").textContent = t("Consultando a etiqueta {0}…", n);
   const e = await consultar(n);
   if (e && e.pedido) { if (!vale()) return false; alvos[n] = String(e.alvo); location.hash = e.pedido + (e.tipo === "D" ? "-p" + e.alvo : "-e" + n); return true; }
   for (const pd of PEDIDOS) { const d = await carregar(pd).catch(() => null); if (d && d.etiquetas && d.etiquetas[n]) { if (!vale()) return false; location.hash = pd + "-e" + n; return true; } }
-  $("#scanMsg").textContent = e === undefined && !navigator.onLine ? "Sem internet para consultar a etiqueta " + n + "."
-    : e === null ? "Etiqueta " + n + " ainda não está no sistema. Se o pedido é novo, tente de novo em alguns minutos."
-    : "Não consegui consultar a etiqueta " + n + " agora. Confira a internet e leia de novo.";
+  $("#scanMsg").textContent = e === undefined && !navigator.onLine ? t("Sem internet para consultar a etiqueta {0}.", n)
+    : e === null ? t("Etiqueta {0} ainda não está no sistema. Se o pedido é novo, tente de novo em alguns minutos.", n)
+    : t("Não consegui consultar a etiqueta {0} agora. Confira a internet e leia de novo.", n);
   return false;
 }
 let leitor = null;
@@ -322,7 +324,7 @@ async function fecharLeitor() { sessaoLeitor++; lendo = false; try { if (leitor)
 const abrirLeitor = async () => {
   await fecharLeitor();
   const sessao = sessaoLeitor;
-  $("#scan").hidden = false; $("#iCodigo").value = ""; $("#scanMsg").textContent = "Aponte a câmera para o código da etiqueta (barras, QR ou DataMatrix).";
+  $("#scan").hidden = false; $("#iCodigo").value = ""; $("#scanMsg").textContent = t("Aponte a câmera para o código da etiqueta (barras, QR ou DataMatrix).");
   try {
     const hints = new Map();
     hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.DATA_MATRIX]);
@@ -331,8 +333,8 @@ const abrirLeitor = async () => {
       if (!r || lendo || sessao !== sessaoLeitor) return;
       const txt = r.getText();
       // a etiqueta que acabou de ser lida continua na frente da câmera: não volta para ela
-      if (txt === ultimaLida && location.hash === hashDaUltima) { $("#scanMsg").textContent = "Essa etiqueta já está aberta. Aponte para a próxima."; return; }
-      lendo = true; $("#scanMsg").textContent = "Lido: " + txt;
+      if (txt === ultimaLida && location.hash === hashDaUltima) { $("#scanMsg").textContent = t("Essa etiqueta já está aberta. Aponte para a próxima."); return; }
+      lendo = true; $("#scanMsg").textContent = t("Lido: {0}", txt);
       try {
         if (/agilesolution\.com\.br\/qr-montagem/.test(txt)) { await fecharLeitor(); location.href = txt; return; }
         const ok = await abrirEtiqueta(txt, sessao);
@@ -340,7 +342,7 @@ const abrirLeitor = async () => {
         if (ok) { ultimaLida = txt; hashDaUltima = location.hash; await fecharLeitor(); scrollTo({ top: 0 }); }
       } finally { if (sessao === sessaoLeitor) lendo = false; }
     });
-  } catch (e) { if (sessao === sessaoLeitor) $("#scanMsg").textContent = "Não consegui abrir a câmera (" + ((e && e.name) || "erro") + "). Digite o número da etiqueta abaixo."; }
+  } catch (e) { if (sessao === sessaoLeitor) $("#scanMsg").textContent = t("Não consegui abrir a câmera ({0}). Digite o número da etiqueta abaixo.", (e && e.name) || "erro"); }
 };
 $("#bFechar").onclick = fecharLeitor;
 $("#desenhoImg").addEventListener("error", () => { $("#desenho").hidden = true; });
@@ -354,7 +356,7 @@ const instalado = matchMedia("(display-mode: standalone)").matches || navigator.
 let pedidoInstalar = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; $("#bInstalar").hidden = false; $("#dicaInstalar").textContent = ""; });
 $("#bInstalar").onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null; $("#bInstalar").hidden = true; };
-if (!instalado && /iPhone|iPad|iPod/.test(navigator.userAgent)) $("#dicaInstalar").textContent = "Para deixar o ícone no iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.";
+if (!instalado && /iPhone|iPad|iPod/.test(navigator.userAgent)) $("#dicaInstalar").textContent = t("Para deixar o ícone no iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* sem cache offline */ });
 
 render();

@@ -110,13 +110,18 @@ body.montador .where{font-size:1.08rem;line-height:1.4;padding:12px 14px}
 .marca img{height:22px;width:auto;display:block}
 .marca span{font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:#cfcfcf;border-left:1px solid #555;padding-left:12px}
 .marca small{font-size:.68rem;color:#9a9a9a;letter-spacing:.04em}
+.feito em{font-style:normal}
+.selIdioma{background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;font:inherit;font-size:.78rem;padding:4px 8px}
+.selIdioma option{color:#000}
+.idiomaRodape{text-align:center;margin:4px 0 96px}
+.inicio .selIdioma{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px}
 body.montador .marca{margin-top:0;margin-bottom:-12px}
 body.montador .view{max-width:none}
 /* Tela de entrada do montador: só a marca e um botão */
 .inicio{display:none}
 body.entrada{background:#000;color:#fff;padding-bottom:16px}
 body.entrada .wrap,body.entrada .ler{display:none!important}
-body.entrada .inicio{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:28px;min-height:calc(100svh - 32px);text-align:center;padding-top:env(safe-area-inset-top,0px)}
+body.entrada .inicio{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:28px;min-height:calc(100svh - 32px);text-align:center;padding-top:env(safe-area-inset-top,0px)}
 .inicio .logo{width:min(260px,70vw);height:auto;margin-top:8vh}
 .inicio .sub{font-size:.8rem;letter-spacing:.32em;text-transform:uppercase;color:#bdbdbd;margin:14px 0 0}
 .inicio h1{font-size:clamp(1.7rem,7vw,2.3rem);font-weight:400;line-height:1.15;margin:0;color:#fff}
@@ -223,19 +228,20 @@ body{padding-bottom:84px}
 </head>
 <body>
 <section class="inicio" id="inicio" aria-labelledby="tInicio">
+  <select class="selIdioma"></select>
   <div>
     <img class="logo" src="marca/romanzza-logo-branco.png" alt="Romanzza" width="522" height="77">
-    <p class="sub">Montagem</p>
+    <p class="sub" data-i18n>Montagem</p>
   </div>
-  <h1 id="tInicio">Onde vai esta peça?</h1>
-  <button class="grande-ler" id="bLerInicio" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>Ler etiqueta</button>
+  <h1 id="tInicio" data-i18n>Onde vai esta peça?</h1>
+  <button class="grande-ler" id="bLerInicio" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span data-i18n>Ler etiqueta</span></button>
   <ol class="passos">
-    <li><b>1</b><span>Toque em <strong>Ler etiqueta</strong>.</span></li>
-    <li><b>2</b><span>Na primeira vez, toque em <strong>Permitir</strong> para usar a câmera.</span></li>
-    <li><b>3</b><span>Aponte para o código de barras da <strong>etiqueta laranja</strong> da peça.</span></li>
+    <li><b>1</b><span data-i18n-html>Toque em <strong>Ler etiqueta</strong>.</span></li>
+    <li><b>2</b><span data-i18n-html>Na primeira vez, toque em <strong>Permitir</strong> para usar a câmera.</span></li>
+    <li><b>3</b><span data-i18n-html>Aponte para o código de barras da <strong>etiqueta laranja</strong> da peça.</span></li>
   </ol>
-  <p class="instalar" id="instalar"><button id="bInstalar" type="button" hidden>Colocar o ícone no celular</button><span id="dicaInstalar"></span></p>
-  <p class="assina feito">Feito por <img src="marca/agile-logo-branco.png" alt="Agile Solution" width="520" height="381"></p>
+  <p class="instalar" id="instalar"><button id="bInstalar" type="button" hidden data-i18n>Colocar o ícone no celular</button><span id="dicaInstalar"></span></p>
+  <p class="assina feito"><em data-i18n>Feito por</em> <img src="marca/agile-logo-branco.png" alt="Agile Solution" width="520" height="381"></p>
 </section>
 
 <!-- Computador: site completo. Celular: a tela de entrada acima, com cara de app. -->
@@ -313,11 +319,11 @@ body{padding-bottom:84px}
   </footer>
 </div>
 <div class="wrap">
-  <div class="marca"><a href="./" aria-label="Romanzza Montagem, início"><img src="marca/romanzza-logo-branco.png" alt="Romanzza" width="522" height="77"><span>Montagem</span></a><small class="feito">Feito por <img src="marca/agile-logo-branco.png" alt="Agile Solution" width="520" height="381"></small></div>
+  <div class="marca"><a href="./" aria-label="Romanzza Montagem, início"><img src="marca/romanzza-logo-branco.png" alt="Romanzza" width="522" height="77"><span data-i18n>Montagem</span></a><small class="feito"><em data-i18n>Feito por</em> <img src="marca/agile-logo-branco.png" alt="Agile Solution" width="520" height="381"></small></div>
   <header>
     <div>
       <div class="eyebrow">Protótipo · pedidos reais da Romanzza</div>
-      <h1 id="ttl">Onde vai esta peça?</h1>
+      <h1 id="ttl" data-i18n>Onde vai esta peça?</h1>
     </div>
     <p class="note"><b>Gerado sozinho do XML do pedido</b>, o mesmo arquivo que já chega à fábrica. A posição de cada peça no móvel sai de regras por tipo de peça da biblioteca Romanzza (lateral, base, travessa, prateleira, rodapé, fundo, porta). Altura de prateleira e ordem das portas são aproximadas. Painéis do ambiente aparecem sozinhos, porque o lugar deles está na planta da loja.</p>
   </header>
@@ -326,28 +332,29 @@ body{padding-bottom:84px}
     <div class="view">
       <canvas id="cv" aria-label="Modelo 3D do móvel; arraste para girar"></canvas>
       <div class="tools">
-        <button id="bPortas" type="button">Esconder portas</button>
-        <button id="bReset" type="button">Centralizar</button>
+        <button id="bPortas" type="button" data-i18n>Esconder portas</button>
+        <button id="bReset" type="button" data-i18n>Centralizar</button>
       </div>
-      <div class="hint">arraste para girar · pinça ou roda para zoom · toque numa peça</div>
+      <div class="hint" data-i18n>arraste para girar · pinça ou roda para zoom · toque numa peça</div>
     </div>
     <aside class="card" aria-live="polite">
       <div class="eyebrow" id="cnt">Peça</div>
-      <div class="big" id="nome">Toque numa peça ou leia uma etiqueta</div>
-      <div class="where" id="onde">Leia a etiqueta laranja com a câmera do celular.</div>
+      <div class="big" id="nome" data-i18n>Toque numa peça ou leia uma etiqueta</div>
+      <div class="where" id="onde" data-i18n>Leia a etiqueta laranja com a câmera do celular.</div>
       <p class="origem" id="avisoAssist" hidden></p>
       <p class="origem" id="avisoIrmao" hidden></p>
-      <p class="origem" id="avisoOrigem" hidden>Este pedido chegou sem o projeto do Builder: mostramos a peça com as medidas e o desenho de produção; o lugar dela está no projeto da loja.</p>
+      <p class="origem" id="avisoOrigem" hidden data-i18n>Este pedido chegou sem o projeto do Builder: mostramos a peça com as medidas e o desenho de produção; o lugar dela está no projeto da loja.</p>
       <figure class="desenho" id="desenho" hidden>
         <img id="desenhoImg" alt="Desenho técnico da peça: medidas, bordas e furação">
-        <figcaption id="desenhoCap">Desenho da peça (o mesmo da etiqueta de produção)</figcaption>
+        <figcaption id="desenhoCap" data-i18n>Desenho da peça (o mesmo da etiqueta de produção)</figcaption>
       </figure>
-      <details class="dt" id="dFicha"><summary>Detalhes da peça</summary><dl id="ficha"></dl></details>
-      <details class="dt" id="dLista" open><summary>Peças deste móvel</summary><div class="list" id="lista"></div></details>
+      <details class="dt" id="dFicha"><summary data-i18n>Detalhes da peça</summary><dl id="ficha"></dl></details>
+      <details class="dt" id="dLista" open><summary data-i18n>Peças deste móvel</summary><div class="list" id="lista"></div></details>
     </aside>
   </section>
 
-  <p class="rodape">Romanzza Montagem · tecnologia Agile Solution</p>
+  <p class="rodape" data-i18n>Romanzza Montagem · tecnologia Agile Solution</p>
+  <p class="idiomaRodape"><select class="selIdioma"></select></p>
 
   <section class="etiquetas" style="display:flex;flex-direction:column;gap:10px">
     <div class="chips" id="pedidos"></div>
@@ -358,20 +365,21 @@ body{padding-bottom:84px}
   </section>
 </div>
 
-<button class="ler" id="bLer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span id="bLerTxt">Ler etiqueta</span></button>
+<button class="ler" id="bLer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span id="bLerTxt" data-i18n>Ler etiqueta</span></button>
 <div class="scan" id="scan" hidden>
   <img class="logo" src="marca/romanzza-logo-branco.png" alt="Romanzza" width="522" height="77">
   <video id="scanVideo" muted playsinline></video>
-  <p id="scanMsg">Aponte a câmera para o código de barras da etiqueta laranja.</p>
+  <p id="scanMsg" data-i18n>Aponte a câmera para o código de barras da etiqueta laranja.</p>
   <form id="fDigitar">
-    <input id="iCodigo" inputmode="numeric" autocomplete="off" placeholder="Ou digite o número (ex.: 0070584609)" aria-label="Número da etiqueta">
-    <button type="submit">Abrir</button>
+    <input id="iCodigo" data-i18n-ph inputmode="numeric" autocomplete="off" placeholder="Ou digite o número (ex.: 0070584609)" aria-label="Número da etiqueta">
+    <button type="submit" data-i18n>Abrir</button>
   </form>
-  <button id="bFechar" type="button">Fechar</button>
+  <button id="bFechar" type="button" data-i18n>Fechar</button>
 </div>
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/zxing.min.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
