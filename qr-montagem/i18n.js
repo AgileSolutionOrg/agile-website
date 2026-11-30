@@ -189,6 +189,7 @@ const ONDE = {
     "BASE entre as laterais. Em baixo ou em cima: o Focco não diz, confira a furação no desenho.": "BASE entre los laterales. Abajo o arriba: el sistema no lo indica, verifique las perforaciones en el plano.",
     "Componente da PORTA (quadro, travessa ou vidro): vai montado nela, no lugar destacado.": "Componente de la PUERTA (marco, travesaño o vidrio): va montado en ella, en el lugar destacado.",
     "Componente da FRENTE (quadro, travessa ou vidro): vai montado nela, no lugar destacado.": "Componente del FRENTE (marco, travesaño o vidrio): va montado en él, en el lugar destacado.",
+    "GAVETA: monte a caixa (laterais, contra-frentes e fundo) e encaixe nas corrediças, no lugar destacado. A altura é aproximada.": "CAJÓN: arme la caja (laterales, contrafrentes y fondo) y encájela en las correderas, en el lugar destacado. La altura es aproximada.",
     " Móvel montado com painéis no projeto (módulo construído): a posição é aproximada.": " Mueble armado con paneles en el proyecto (módulo construido): la posición es aproximada.",
     "Peça do AMBIENTE: faz parte de “{0}”. O lugar dela está no projeto da loja.": "Pieza del AMBIENTE: forma parte de “{0}”. Su lugar está en el proyecto de la tienda.",
   },
@@ -214,6 +215,7 @@ const ONDE = {
     "BASE entre as laterais. Em baixo ou em cima: o Focco não diz, confira a furação no desenho.": "TOP/BOTTOM panel between the side panels. Bottom or top: the system doesn’t say, check the holes on the drawing.",
     "Componente da PORTA (quadro, travessa ou vidro): vai montado nela, no lugar destacado.": "DOOR component (frame, rail or glass): it is fitted to the door, in the highlighted place.",
     "Componente da FRENTE (quadro, travessa ou vidro): vai montado nela, no lugar destacado.": "FRONT component (frame, rail or glass): it is fitted to the front, in the highlighted place.",
+    "GAVETA: monte a caixa (laterais, contra-frentes e fundo) e encaixe nas corrediças, no lugar destacado. A altura é aproximada.": "DRAWER: assemble the box (sides, front/back panels and bottom) and fit it on the runners, in the highlighted place. The height is approximate.",
     " Móvel montado com painéis no projeto (módulo construído): a posição é aproximada.": " Cabinet built from panels in the project (custom module): the position is approximate.",
     "Peça do AMBIENTE: faz parte de “{0}”. O lugar dela está no projeto da loja.": "ROOM part: belongs to “{0}”. Its place is in the store’s project.",
   },
@@ -224,11 +226,11 @@ const NOME_TIPO = {
   es: { lateral_e: "Lateral izquierdo", lateral_d: "Lateral derecho", lateral: "Lateral", lateral_int: "Lateral del medio",
     base_inf: "Base inferior", base_sup: "Base superior", travessa: "Travesaño", prateleira: "Estante", rodape: "Zócalo",
     fundo: "Fondo", divisoria: "División", porta: "Puerta", frente: "Frente de cajón", painel_frente: "Panel detrás del frente",
-    painel_vao: "Panel fijo" },
+    painel_vao: "Panel fijo", gaveta: "Cajón" },
   en: { lateral_e: "Left side panel", lateral_d: "Right side panel", lateral: "Side panel", lateral_int: "Middle side panel",
     base_inf: "Bottom panel", base_sup: "Top panel", travessa: "Rail", prateleira: "Shelf", rodape: "Kickboard",
     fundo: "Back panel", divisoria: "Divider", porta: "Door", frente: "Drawer front", painel_frente: "Panel behind front",
-    painel_vao: "Fixed panel" },
+    painel_vao: "Fixed panel", gaveta: "Drawer" },
 };
 // nome de peça "outro" (painéis, vistas...): troca só as palavras conhecidas do começo
 const PALAVRAS = {
