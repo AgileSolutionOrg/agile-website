@@ -122,8 +122,18 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 })(0);
 
 // ---------- dados ----------
+// O pedido guardado na memória vale 2 min: depois disso a próxima leitura busca de novo (o agente regenera o modelo
+// quando a regra muda e o montador não precisa fechar o app). Sem sinal, segue o que já tinha.
+const VALIDADE_PEDIDO = 2 * 60 * 1000;
 async function carregar(n) {
-  if (!cache[n]) {
+  if (cache[n] && Date.now() - cache[n]._em > VALIDADE_PEDIDO && navigator.onLine) {
+    try { await buscarPedido(n); } catch (e) { /* sem sinal ou erro: segue o guardado */ }
+  }
+  if (!cache[n]) await buscarPedido(n);
+  return cache[n];
+}
+async function buscarPedido(n) {
+  {
     const r = await fetch(doPortal(n) ? API + "pedido/" + encodeURIComponent(n) : "pedidos/" + n + ".json");
     if (!r.ok) throw new Error("pedido " + n + " não encontrado");
     const d = await r.json(); d.etiquetas = d.etiquetas || {};
@@ -138,9 +148,9 @@ async function carregar(n) {
     d.moveis.forEach(m => m.pecas.forEach(p => { if (ctx(p)) return; const k = p.desc + "|" + p.dim; (grupos[k] = grupos[k] || []).push(p); }));
     Object.values(grupos).forEach(l => l.forEach((p, i) => { p.iguais = l.length; p.iguaisN = i + 1; }));
     conjuntos(d);
+    d._em = Date.now();
     cache[n] = d;
   }
-  return cache[n];
 }
 // Conjunto de painéis soltos (Everson, 08/12/2026, pedido 121667): a loja desenha acabamentos, nichos e fechamentos
 // com painéis soltos, cada um módulo próprio, e o XML não diz onde ficam. Sem inventar posição: peças soltas com a
@@ -405,7 +415,7 @@ let leitor = null;
 // antiga terminava, voltava para a peça anterior e FECHAVA o leitor novo. Agora: cada abertura é uma
 // sessão; uma leitura por vez; retorno de sessão antiga é ignorado; a etiqueta já aberta não fecha o leitor.
 let sessaoLeitor = 0, lendo = false, ultimaLida = "", hashDaUltima = "";
-async function fecharLeitor() { sessaoLeitor++; lendo = false; try { if (leitor) leitor.reset(); } catch (e) { /* já fechado */ } leitor = null; $("#scan").hidden = true; }
+async function fecharLeitor() { sessaoLeitor++; lendo = false; try { if (leitor) leitor.reset(); } catch (e) { /* já fechado */ } leitor = null; $("#scan").hidden = true; setTimeout(() => window.tentarAtualizar && window.tentarAtualizar(), 0); }
 const abrirLeitor = async () => {
   await fecharLeitor();
   const sessao = sessaoLeitor;
@@ -442,7 +452,24 @@ let pedidoInstalar = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; $("#bInstalar").hidden = false; $("#dicaInstalar").textContent = ""; });
 $("#bInstalar").onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null; $("#bInstalar").hidden = true; };
 if (!instalado && /iPhone|iPad|iPod/.test(navigator.userAgent)) $("#dicaInstalar").textContent = t("Para deixar o ícone no iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.");
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* sem cache offline */ });
+// Versão nova do app sem fechar: o sw.js novo se instala sozinho (skipWaiting + claim) e a página recarrega na mesma
+// peça. Procura versão nova ao voltar para o app e a cada 5 min. Com a câmera aberta, espera fechar.
+if ("serviceWorker" in navigator) {
+  const tinha = !!navigator.serviceWorker.controller;
+  let recarregar = false;
+  const tentar = window.tentarAtualizar = () => { if (recarregar && $("#scan").hidden) location.reload(); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (tinha) { recarregar = true; tentar(); } });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    const ver = () => reg.update().catch(() => { /* sem sinal */ });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      ver(); tentar();
+      const n = pedidoAtual();   // voltou ao app com o pedido velho na tela: busca de novo e redesenha
+      if (cache[n] && Date.now() - cache[n]._em > VALIDADE_PEDIDO && navigator.onLine) render();
+    });
+    setInterval(() => { ver(); tentar(); }, 5 * 60 * 1000);
+  }).catch(() => { /* sem cache offline */ });
+}
 
 render();
 // aberto pelo ícone instalado ou pelo QR do cartão (?ler): já abre a câmera
