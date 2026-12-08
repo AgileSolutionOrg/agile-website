@@ -134,9 +134,34 @@ async function carregar(n) {
     const grupos = {}; // peças iguais (mesma descrição e medida) → "3 de 14 iguais" (só as do pedido)
     d.moveis.forEach(m => m.pecas.forEach(p => { if (ctx(p)) return; const k = p.desc + "|" + p.dim; (grupos[k] = grupos[k] || []).push(p); }));
     Object.values(grupos).forEach(l => l.forEach((p, i) => { p.iguais = l.length; p.iguaisN = i + 1; }));
+    conjuntos(d);
     cache[n] = d;
   }
   return cache[n];
+}
+// Conjunto de painéis soltos (Everson, 08/12/2026, pedido 121667): a loja desenha acabamentos, nichos e fechamentos
+// com painéis soltos, cada um módulo próprio, e o XML não diz onde ficam. Sem inventar posição: peças soltas com a
+// numeração do Promob seguida (até 12 de distância, como a regra do módulo construído) formam um conjunto, mostrado
+// lado a lado no 3D com a peça lida em vermelho e a lista das outras. Ex.: 364108–364133 (5 painéis), 368233–368248 (7).
+const CONJ_GAP = 12;
+function conjuntos(d) {
+  const soltas = d.moveis.filter(m => m.solo).flatMap(m => proprias(m).filter(p => p.solo && p.box && isFinite(+p.id)))
+    .sort((a, b) => +a.id - +b.id);
+  const runs = [];
+  soltas.forEach((p, i) => { if (i && +p.id - +soltas[i - 1].id <= CONJ_GAP) runs[runs.length - 1].push(p); else runs.push([p]); });
+  d.conjuntos = [];
+  for (const run of runs) {
+    if (run.length < 2) continue;
+    let x = 0; const pecas = [];
+    for (const p of run) {   // cópia da peça em pé, uma ao lado da outra, com 80 mm de folga
+      const [x0, x1, y0, y1, z0, z1] = p.box, w = x1 - x0;
+      pecas.push(Object.assign({}, p, { box: [x, x + w, y0 - y0, y1 - y0, z0 - z0, z1 - z0], conjDe: p }));
+      x += w + 80;
+    }
+    const c = { id: "conj-" + run[0].id, nome: "Conjunto", conjunto: true, solo: false, pecas };
+    d.conjuntos.push(c);
+    run.forEach(p => { p.conj = c; });
+  }
 }
 const pedidoAtual = () => (location.hash.match(/^#(\d+)/) || [])[1] || PEDIDOS[0];
 const pecaAtual = () => (location.hash.match(/^#\d+-p(\d+)$/) || [])[1] || null;
@@ -181,6 +206,8 @@ async function render() {
   }
   if (id) for (const m of ped.moveis) { const p = m.pecas.find(q => q.id === id && !ctx(q)); if (p) { sel = p; movel = m; break; } }
   if (!movel) movel = ped.moveis.find(m => m.caixa && proprias(m).length) || ped.moveis.find(m => proprias(m).length) || ped.moveis[0];
+  // peça solta de um conjunto: mostra o conjunto inteiro (a cópia da peça lida vira a selecionada)
+  const conj = sel && sel.conj; if (conj) { movel = conj; sel = conj.pecas.find(q => q.conjDe === sel) || sel; }
   const lst = proprias(movel);
   const mont = !!sel || !!cb;
   document.body.classList.toggle("montador", mont);
@@ -196,11 +223,11 @@ async function render() {
   else { yaw = -0.45; pitch = 0.5; }
   resize();
   const idx = lst.indexOf(sel) + 1;
-  $("#cnt").textContent = t("Pedido {0} · {1}", ped.pedido, tMovel(movel.nome)) + (sel && !movel.solo ? t(" · peça {0} de {1}", idx, lst.length) : "");
+  $("#cnt").textContent = t("Pedido {0} · {1}", ped.pedido, conj ? t("Conjunto de {0} painéis soltos", lst.length) : tMovel(movel.nome)) + (sel && !movel.solo ? t(" · peça {0} de {1}", idx, lst.length) : "");
   $("#nome").textContent = sel ? tNome(sel) : t("Leia a etiqueta da peça");
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
   if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
-  $("#onde").textContent = aviso && !sel ? aviso : sel ? frasePosicao(sel) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
+  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1) : frasePosicao(sel)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
   if (cb && !sel) $("#nome").textContent = t("Etiqueta {0}", cb);
   $(".view").hidden = !!(cb && !sel);
   $("#ficha").innerHTML = sel ? ficha(sel) : "";
@@ -219,7 +246,8 @@ async function render() {
   const temDes = !!(sel && sel.des && /^[A-Z_]+\d+[A-Z]$/.test(sel.des));
   $("#desenho").hidden = !temDes; $("#desenho").classList.remove("grande");
   if (temDes) { $("#desenhoImg").src = (doPortal(ped.pedido) ? API + "desenho/" : "desenhos/") + sel.des + ".png"; $("#desenhoCap").textContent = t("Desenho {0} · toque para ampliar", sel.des); }
-  $("#dLista").hidden = !!movel.solo;
+  $("#dLista").hidden = !!movel.solo; if (conj) $("#dLista").open = true;
+  $("#dLista summary").textContent = conj ? t("Peças deste conjunto") : t("Peças deste móvel");
   $("#lista").innerHTML = lst.map((p, i) => `<div class="row${sel === p ? " on" : ""}" tabindex="0" role="button" data-id="${p.id}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="sw" style="background:${sel === p ? "var(--red)" : ehFrente(p) || p.solo ? "var(--orion)" : "var(--mdf)"}"></span>${esc(tNome(p))}${p.dim ? ` <small>(${esc(medida(p.dim))})</small>` : ""}${p.box ? "" : ` <small>${t("(sem 3D)")}</small>`}</div>`).join("");
   document.title = sel ? `${tNome(sel)} | Romanzza Montagem` : "Romanzza Montagem";
   $("#bLerTxt").textContent = mont ? t("Ler outra etiqueta") : t("Ler etiqueta");
