@@ -155,18 +155,68 @@ function conjuntos(d) {
   d.conjuntos = [];
   for (const run of runs) {
     if (run.length < 2) continue;
-    let x = 0; const pecas = [];
-    for (const p of run) {   // cópia da peça em pé, uma ao lado da outra, com 80 mm de folga
-      const [x0, x1, y0, y1, z0, z1] = p.box, w = x1 - x0;
-      pecas.push(Object.assign({}, p, { box: [x, x + w, y0 - y0, y1 - y0, z0 - z0, z1 - z0], conjDe: p }));
-      x += w + 80;
-    }
-    const c = { id: "conj-" + run[0].id, nome: "Conjunto", conjunto: true, solo: false, pecas };
+    const arr = arranjar(run);
+    const pecas = run.map((p, i) => Object.assign({}, p, { box: arr.boxes[i], conjDe: p }));
+    const c = { id: "conj-" + run[0].id, nome: "Conjunto", conjunto: true, montado: arr.montado, solo: false, pecas };
     d.conjuntos.push(c);
     run.forEach(p => { p.conj = c; });
   }
 }
-const pedidoAtual = () => (location.hash.match(/^#(\d+)/) || [])[1] || PEDIDOS[0];
+// Montagem PROVÁVEL do conjunto pelas medidas (pedido da Romanzza, 08/12, fotos do Everson no pedido 121667). O XML
+// não traz posição; as regras saem das obras reais:
+//  - caixa/nicho: todos os painéis têm uma medida em comum de 200 mm ou mais (= profundidade). Os 2 maiores na outra medida ficam em pé
+//    como laterais (1 se forem só 2 painéis), os demais deitados entre elas (base, depois tampo, depois prateleiras).
+//    Ex.: 400·400·330 × 652 → nicho em U; 508·490·442 × 652.
+//  - lateral alta: painel com 1.500 mm ou mais fica em pé de lado (profundidade = a medida menor). Peça que cabe na
+//    profundidade dela vira prateleira deitada ao lado (altura aproximada); faixa baixa e comprida (≤ 150 mm e ao menos
+//    3× mais comprida) vira testeira no alto, de frente. Ex.: 2530×600 + 650×420; 2530×528 + faixa 100×1523.
+//  - o resto: em pé, lado a lado (como antes). montado = false quando nada se encaixou.
+// Caixa: [x0,x1,y0,y1,z0,z1], y para cima, z = profundidade (0 = parede).
+function arranjar(run) {
+  const ps = run.map(p => { const [x0, x1, y0, y1, z0, z1] = p.box; return { a: x1 - x0, b: y1 - y0, t: z1 - z0 || 18 }; });
+  const boxes = new Array(run.length), quase = (u, v) => Math.abs(u - v) <= 3;
+  const ladoALado = (idx, x) => { for (const i of idx) { const q = ps[i]; boxes[i] = [x, x + q.a, 0, q.b, 0, q.t]; x += q.a + 80; } return x; };
+  // 1) caixa / nicho
+  const D = [ps[0].a, ps[0].b].find(v => ps.every(q => quase(q.a, v) || quase(q.b, v)));
+  if (D != null && D >= 200 && ps.length >= 2) {   // medida comum < 200 mm = réguas/faixas, não profundidade
+    const o = ps.map(q => quase(q.a, D) ? q.b : q.a), ord = ps.map((_, i) => i).sort((i, j) => o[j] - o[i]);
+    const lat = ord.slice(0, ps.length >= 3 ? 2 : 1), hor = ord.slice(lat.length);
+    const t = ps[lat[0]].t, W = Math.max(...hor.map(i => o[i])), H = Math.max(...lat.map(i => o[i]));
+    lat.forEach((i, k) => { const x = k ? t + W : 0; boxes[i] = [x, x + ps[i].t, 0, o[i], 0, D]; });
+    hor.forEach((i, k) => {
+      const y = k === 0 ? 0 : k === 1 ? H - ps[i].t : Math.round(H * k / hor.length);
+      boxes[i] = [t, t + o[i], y, y + ps[i].t, 0, D];
+    });
+    return { boxes, montado: true };
+  }
+  // 2) lateral alta + prateleira / testeira
+  const altas = ps.map((q, i) => i).filter(i => Math.max(ps[i].a, ps[i].b) >= 1500 && Math.min(ps[i].a, ps[i].b) > 150);   // faixa comprida não é lateral
+  if (altas.length) {
+    const prof = i => Math.min(ps[i].a, ps[i].b), alto = i => Math.max(ps[i].a, ps[i].b);
+    const Dm = Math.max(...altas.map(prof)), H = Math.max(...altas.map(alto));
+    const faixa = i => !altas.includes(i) && Math.min(ps[i].a, ps[i].b) <= 150 && Math.max(ps[i].a, ps[i].b) >= 3 * Math.min(ps[i].a, ps[i].b);
+    const prat = i => !altas.includes(i) && !faixa(i) && Math.min(ps[i].a, ps[i].b) <= Dm + 5;
+    const fx = ps.map((_, i) => i).filter(faixa), pr = ps.map((_, i) => i).filter(prat);
+    const vao = Math.max(600, ...pr.map(i => Math.max(ps[i].a, ps[i].b)), ...fx.map(i => Math.max(ps[i].a, ps[i].b)));
+    let x = 0;
+    altas.forEach((i, k) => { boxes[i] = [x, x + ps[i].t, 0, alto(i), 0, prof(i)]; x += ps[i].t + (k < altas.length - 1 ? vao : 0); });
+    const x1 = ps[altas[0]].t;
+    pr.forEach((i, k) => {   // prateleira: a medida que cabe na profundidade vai para dentro; a outra é a largura
+      const d = Math.min(ps[i].a, ps[i].b), w = Math.max(ps[i].a, ps[i].b), y = Math.round(H * (0.6 - 0.2 * k));
+      boxes[i] = [x1, x1 + w, y, y + ps[i].t, Dm - d, Dm];
+    });
+    fx.forEach((i, k) => {   // testeira: em pé, de frente, no alto
+      const h = Math.min(ps[i].a, ps[i].b), w = Math.max(ps[i].a, ps[i].b), y = H - h - k * (h + 20);
+      boxes[i] = [x1, x1 + w, y, y + h, Dm, Dm + ps[i].t];
+    });
+    const resto = ps.map((_, i) => i).filter(i => !boxes[i]);
+    if (resto.length) ladoALado(resto, x + 200);
+    return { boxes, montado: pr.length + fx.length > 0 };
+  }
+  ladoALado(ps.map((_, i) => i), 0);
+  return { boxes, montado: false };
+}
+const pedidoAtual = () =>(location.hash.match(/^#(\d+)/) || [])[1] || PEDIDOS[0];
 const pecaAtual = () => (location.hash.match(/^#\d+-p(\d+)$/) || [])[1] || null;
 const etiquetaAtual = () => (location.hash.match(/^#\d+-e(\d+)$/) || [])[1] || null;
 function irPeca(id) { const h = "#" + ped.pedido + "-p" + id; if (location.hash !== h) location.hash = h; else render(); }
@@ -230,7 +280,7 @@ async function render() {
   $("#nome").textContent = sel ? tNome(sel) : t("Leia a etiqueta da peça");
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
   if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
-  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1) : frasePosicao(sel)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
+  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? (movel.montado ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a montagem PROVÁVEL, feita pelas medidas (o projeto não traz a posição): confira na planta da loja.", lst.length - 1) : t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1)) : frasePosicao(sel)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
   if (cb && !sel) $("#nome").textContent = t("Etiqueta {0}", cb);
   $(".view").hidden = !!(cb && !sel);
   $("#ficha").innerHTML = sel ? ficha(sel) : "";
