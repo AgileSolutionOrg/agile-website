@@ -166,7 +166,7 @@ function conjuntos(d) {
   for (const run of runs) {
     if (run.length < 2) {   // painel alto sozinho (>= 1500 e > 150 de largura) = lateral: em pé, de lado (ex.: 367540, 2530×610)
       const p = run[0], [x0, x1, y0, y1, z0, z1] = p.box, a = x1 - x0, b = y1 - y0, t = z1 - z0 || 18;
-      if (Math.max(a, b) >= 1500 && Math.min(a, b) > 150) p.box = [0, t, 0, Math.max(a, b), 0, Math.min(a, b)];
+      if (Math.max(a, b) >= 1500 && Math.min(a, b) > 150) { p.box = [0, t, 0, Math.max(a, b), 0, Math.min(a, b)]; p.lateralAlta = [Math.max(a, b), Math.min(a, b)]; }
       continue;
     }
     const arr = arranjar(run);
@@ -237,6 +237,8 @@ function irPeca(id) { const h = "#" + ped.pedido + "-p" + id; if (location.hash 
 
 // ---------- tela ----------
 function frasePosicao(p) {
+  if (p.lateralAlta) return t("Painel alto: fica em pé, como lateral. {0} mm é a altura e {1} mm a profundidade. O lugar dele está na planta da loja.", p.lateralAlta[0], p.lateralAlta[1])
+    + (p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
   if (!p.onde) return t("Peça sem regra de posição ainda: veja os detalhes.");
   return tOnde(p.onde) + (p.solo && p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
 }
