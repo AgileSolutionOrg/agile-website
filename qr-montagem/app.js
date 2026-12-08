@@ -154,7 +154,11 @@ function conjuntos(d) {
   soltas.forEach((p, i) => { if (i && +p.id - +soltas[i - 1].id <= CONJ_GAP) runs[runs.length - 1].push(p); else runs.push([p]); });
   d.conjuntos = [];
   for (const run of runs) {
-    if (run.length < 2) continue;
+    if (run.length < 2) {   // painel alto sozinho (>= 1500 e > 150 de largura) = lateral: em pé, de lado (ex.: 367540, 2530×610)
+      const p = run[0], [x0, x1, y0, y1, z0, z1] = p.box, a = x1 - x0, b = y1 - y0, t = z1 - z0 || 18;
+      if (Math.max(a, b) >= 1500 && Math.min(a, b) > 150) p.box = [0, t, 0, Math.max(a, b), 0, Math.min(a, b)];
+      continue;
+    }
     const arr = arranjar(run);
     const pecas = run.map((p, i) => Object.assign({}, p, { box: arr.boxes[i], conjDe: p }));
     const c = { id: "conj-" + run[0].id, nome: "Conjunto", conjunto: true, montado: arr.montado, solo: false, pecas };
