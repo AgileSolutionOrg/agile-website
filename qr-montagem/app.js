@@ -43,6 +43,7 @@ const corBase = p => (p && (ehFrente(p) || p.solo)) ? css("--orion") : css("--md
 const ctx = p => !!(p && p.ctx);
 const proprias = m => m.pecas.filter(p => !ctx(p));
 
+const CONTORNO = 0x1d2321;
 function montarCena() {
   grp.clear(); meshes = []; fantasmas = [];
   const bb = new THREE.Box3();
@@ -54,7 +55,9 @@ function montarCena() {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(css("--mdf")), transparent: true,
       opacity: f ? .16 : 1, depthWrite: !f }));
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0x4a5552, transparent: true, opacity: f ? .22 : .55 }));
+    // contorno escuro em toda peça (pedido da Romanzza, 08/12): o montador enxerga a composição de cada frente/porta,
+    // como as linhas do Promob, mesmo quando a peça fica translúcida
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: CONTORNO, transparent: true, opacity: f ? .22 : .9 }));
     m.add(e); m.userData = { p, e }; grp.add(m); p.mesh = m;
     if (f) fantasmas.push(m); else { m.material.color.set(corBase(p)); meshes.push(m); }
     bb.expandByPoint(new THREE.Vector3(x0, y0, z0)); bb.expandByPoint(new THREE.Vector3(x1, y1, z1));
@@ -72,7 +75,7 @@ function paint() {
     let op = 1;
     if (sel && !isSel) op = mont ? .45 : .55;
     if (ehFrente(p) && !isSel && (portasOcultas || (sel && !selEhFrente))) op = .12;
-    m.material.opacity = op; m.material.depthWrite = op > .5; m.userData.e.material.opacity = op < .5 ? .15 : .55;
+    m.material.opacity = op; m.material.depthWrite = op > .5; m.userData.e.material.opacity = op < .5 ? (ehFrente(p) ? .7 : .3) : .9;
   }
   for (const m of fantasmas) m.material.color.set(css("--mdf"));   // tema claro/escuro
 }
