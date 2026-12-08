@@ -180,6 +180,7 @@ const ONDE = {
     "Prateleira DENTRO do móvel, sobre suportes, recuada da frente. A altura é aproximada.": "Estante DENTRO del mueble, sobre soportes, retirada del frente. La altura es aproximada.",
     "Rodapé EMBAIXO, na frente, sob a base.": "Zócalo ABAJO, al frente, bajo la base.",
     "FUNDO do móvel, encaixado na ranhura das laterais e das bases.": "FONDO del mueble, encajado en la ranura de los laterales y las bases.",
+    "Painel de FUNDO do móvel ({0} mm), na parte de trás, entre as laterais.": "Panel de FONDO del mueble ({0} mm), en la parte de atrás, entre los laterales.",
     "Divisória VERTICAL dentro do vão.": "División VERTICAL dentro del hueco.",
     "PORTA na frente do móvel. A ordem das portas é aproximada.": "PUERTA al frente del mueble. El orden de las puertas es aproximado.",
     "FRENTE de gaveta, na frente do móvel. A ordem é aproximada.": "FRENTE de cajón, al frente del mueble. El orden es aproximado.",
@@ -206,6 +207,7 @@ const ONDE = {
     "Prateleira DENTRO do móvel, sobre suportes, recuada da frente. A altura é aproximada.": "Shelf INSIDE the cabinet, on shelf supports, set back from the front. The height is approximate.",
     "Rodapé EMBAIXO, na frente, sob a base.": "Kickboard at the BOTTOM, at the front, under the bottom panel.",
     "FUNDO do móvel, encaixado na ranhura das laterais e das bases.": "BACK panel of the cabinet, fitted into the groove of the side, top and bottom panels.",
+    "Painel de FUNDO do móvel ({0} mm), na parte de trás, entre as laterais.": "BACK panel of the cabinet ({0} mm), at the back, between the side panels.",
     "Divisória VERTICAL dentro do vão.": "VERTICAL divider inside the section.",
     "PORTA na frente do móvel. A ordem das portas é aproximada.": "DOOR on the front of the cabinet. The order of the doors is approximate.",
     "FRENTE de gaveta, na frente do móvel. A ordem é aproximada.": "DRAWER FRONT on the front of the cabinet. The order is approximate.",
@@ -270,7 +272,10 @@ function tOnde(s) {
   let r = d[corpo];
   if (r === undefined) {
     const m = corpo.match(/^Peça do AMBIENTE: faz parte de “(.*)”\. O lugar dela está no projeto da loja\.$/);
-    r = m ? formata(d["Peça do AMBIENTE: faz parte de “{0}”. O lugar dela está no projeto da loja."], [m[1]]) : corpo;
+    // fundo grosso (R10 do gerador): a espessura vem no texto
+    const f = corpo.match(/^Painel de FUNDO do móvel \(([\d.]+) mm\), na parte de trás, entre as laterais\.$/);
+    r = m ? formata(d["Peça do AMBIENTE: faz parte de “{0}”. O lugar dela está no projeto da loja."], [m[1]])
+      : f ? formata(d["Painel de FUNDO do móvel ({0} mm), na parte de trás, entre as laterais."], [f[1]]) : corpo;
   }
   return r + sufixo;
 }
