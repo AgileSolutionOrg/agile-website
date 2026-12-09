@@ -258,6 +258,7 @@ function frasePosicao(p, real) {
     return t(deitado ? "Painel solto do ambiente, DEITADO, na posição do projeto (Promob). O lugar dele no ambiente está na planta da loja." : "Painel solto do ambiente, EM PÉ, na posição do projeto (Promob). O lugar dele no ambiente está na planta da loja.")
       + (p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
   }
+  if (real && p.vizinho) return t("Esta peça é de OUTRO MÓDULO do ambiente, não deste: o desenho mostra o lugar dela no projeto (Promob).");
   if (real && p.onde) return semAprox(tOnde(p.onde)) + t(" Posição tirada do projeto (Promob).");
   if (p.lateralAlta) return t("Painel alto: fica em pé, como lateral. {0} mm é a altura e {1} mm a profundidade. O lugar dele está na planta da loja.", p.lateralAlta[0], p.lateralAlta[1])
     + (p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
@@ -318,7 +319,7 @@ async function render() {
   $("#nome").textContent = sel ? tNome(sel) : t("Leia a etiqueta da peça");
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
   if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
-  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? (movel.real ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a POSIÇÃO DO PROJETO (Promob): cada painel no lugar em que a loja desenhou.", lst.length - 1) : movel.montado ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a montagem PROVÁVEL, feita pelas medidas (o projeto não traz a posição): confira na planta da loja.", lst.length - 1) : t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1)) : frasePosicao(sel, movel.real)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
+  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? (movel.real ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a POSIÇÃO DO PROJETO (Promob): cada painel no lugar em que a loja desenhou.", lst.length - 1) : movel.montado ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a montagem PROVÁVEL, feita pelas medidas (o projeto não traz a posição): confira na planta da loja.", lst.length - 1) : t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1)) : frasePosicao(sel, movel.real && !!sel.boxAprox)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
   if (cb && !sel) $("#nome").textContent = t("Etiqueta {0}", cb);
   $(".view").hidden = !!(cb && !sel);
   $("#ficha").innerHTML = sel ? ficha(sel) : "";
