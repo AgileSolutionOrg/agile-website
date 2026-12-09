@@ -158,11 +158,25 @@ async function buscarPedido(n) {
 // lado a lado no 3D com a peça lida em vermelho e a lista das outras. Ex.: 364108–364133 (5 painéis), 368233–368248 (7).
 const CONJ_GAP = 12;
 function conjuntos(d) {
-  const soltas = d.moveis.filter(m => m.solo).flatMap(m => proprias(m).filter(p => p.solo && p.box && isFinite(+p.id)))
+  d.conjuntos = [];
+  // POSIÇÃO REAL (08/12/2026): quando o agente achou o projeto do Promob salvo na fábrica, ele manda d.real =
+  // {idPeça: {g: grupo, box}} — painéis soltos que se encostam no projeto formam um grupo, já na posição do projeto,
+  // vistos de frente. Peça sem posição real segue as regras de baixo.
+  const real = d.real || {};
+  const grupos = {};
+  d.moveis.filter(m => m.solo).flatMap(m => proprias(m).filter(p => p.solo && real[p.id]))
+    .forEach(p => (grupos[real[p.id].g] = grupos[real[p.id].g] || []).push(p));
+  for (const run of Object.values(grupos)) {
+    if (run.length < 2) { run[0].box = real[run[0].id].box; run[0].real = true; continue; }
+    const pecas = run.map(p => Object.assign({}, p, { box: real[p.id].box, conjDe: p, real: true }));
+    const c = { id: "conj-" + run[0].id, nome: "Conjunto", conjunto: true, montado: true, real: true, solo: false, pecas };
+    d.conjuntos.push(c);
+    run.forEach(p => { p.conj = c; });
+  }
+  const soltas = d.moveis.filter(m => m.solo).flatMap(m => proprias(m).filter(p => p.solo && p.box && isFinite(+p.id) && !real[p.id]))
     .sort((a, b) => +a.id - +b.id);
   const runs = [];
   soltas.forEach((p, i) => { if (i && +p.id - +soltas[i - 1].id <= CONJ_GAP) runs[runs.length - 1].push(p); else runs.push([p]); });
-  d.conjuntos = [];
   for (const run of runs) {
     if (run.length < 2) {   // painel alto sozinho (>= 1500 e > 150 de largura) = lateral: em pé, de lado (ex.: 367540, 2530×610)
       const p = run[0], [x0, x1, y0, y1, z0, z1] = p.box, a = x1 - x0, b = y1 - y0, t = z1 - z0 || 18;
@@ -236,7 +250,16 @@ const etiquetaAtual = () => (location.hash.match(/^#\d+-e(\d+)$/) || [])[1] || n
 function irPeca(id) { const h = "#" + ped.pedido + "-p" + id; if (location.hash !== h) location.hash = h; else render(); }
 
 // ---------- tela ----------
-function frasePosicao(p) {
+// móvel com posição real: some o aviso de "aproximada" das regras (a frase que fala disso sai inteira)
+const semAprox = s => s.split(/(?<=\.)\s+/).filter(f => !/aproximad|approximate/i.test(f)).join(" ");
+function frasePosicao(p, real) {
+  if (p.real && p.solo) {
+    const [x0, x1, y0, y1, z0, z1] = p.box, deitado = y1 - y0 < Math.min(x1 - x0, z1 - z0);
+    return t(deitado ? "Painel solto do ambiente, DEITADO, na posição do projeto (Promob). O lugar dele no ambiente está na planta da loja." : "Painel solto do ambiente, EM PÉ, na posição do projeto (Promob). O lugar dele no ambiente está na planta da loja.")
+      + (p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
+  }
+  if (real && p.vizinho) return t("Esta peça é de OUTRO MÓDULO do ambiente, não deste: o desenho mostra o lugar dela no projeto (Promob).");
+  if (real && p.onde) return semAprox(tOnde(p.onde)) + t(" Posição tirada do projeto (Promob).");
   if (p.lateralAlta) return t("Painel alto: fica em pé, como lateral. {0} mm é a altura e {1} mm a profundidade. O lugar dele está na planta da loja.", p.lateralAlta[0], p.lateralAlta[1])
     + (p.iguais > 1 ? t(" Esta é a {0}ª de {1} peças iguais neste pedido.", p.iguaisN, p.iguais) : "");
   if (!p.onde) return t("Peça sem regra de posição ainda: veja os detalhes.");
@@ -296,7 +319,7 @@ async function render() {
   $("#nome").textContent = sel ? tNome(sel) : t("Leia a etiqueta da peça");
   // medida da peça entre parênteses ao lado do nome (pedido do Rangel/PCP, 25/11)
   if (sel && sel.dim) { const m = document.createElement("small"); m.className = "dimNome"; m.textContent = " (" + medida(sel.dim) + " mm)"; $("#nome").appendChild(m); }
-  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? (movel.montado ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a montagem PROVÁVEL, feita pelas medidas (o projeto não traz a posição): confira na planta da loja.", lst.length - 1) : t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1)) : frasePosicao(sel)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
+  $("#onde").textContent = aviso && !sel ? aviso : sel ? (conj ? (movel.real ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a POSIÇÃO DO PROJETO (Promob): cada painel no lugar em que a loja desenhou.", lst.length - 1) : movel.montado ? t("Painel solto do ambiente, que monta junto com outros {0} painéis. O desenho acima é a montagem PROVÁVEL, feita pelas medidas (o projeto não traz a posição): confira na planta da loja.", lst.length - 1) : t("Painel solto do ambiente, desenhado no projeto junto com outros {0} painéis (lado a lado acima e na lista abaixo): eles montam juntos. A posição de cada um na parede ou no nicho está na planta da loja.", lst.length - 1)) : frasePosicao(sel, movel.real && !!sel.boxAprox)) + (aviso ? " " + aviso : "") : t("Ou toque numa etiqueta abaixo para simular a leitura.");
   if (cb && !sel) $("#nome").textContent = t("Etiqueta {0}", cb);
   $(".view").hidden = !!(cb && !sel);
   $("#ficha").innerHTML = sel ? ficha(sel) : "";
