@@ -121,6 +121,72 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   renderer.render(scene, cam); requestAnimationFrame(loop);
 })(0);
 
+// ---------- 2ª cena 3D: o AMBIENTE (tela dividida) ----------
+// Ao ler a etiqueta o montador vê os DOIS: em cima o móvel (detalhe) e aqui embaixo o ambiente inteiro do pedido,
+// todos os móveis na posição real do Promob, a peça lida em vermelho e o móvel dela sólido; os outros translúcidos.
+const cvA = $("#cvAmb");
+let rA = null, scA = null, camA = null, grpA = null, meshesA = [], selMeshA = null, centroA = new THREE.Vector3(), raioA = 1000;
+let yawA = -0.75, pitchA = 0.52, zoomA = 1.12, temAmb = false;
+function initA() {
+  if (rA) return;
+  rA = new THREE.WebGLRenderer({ canvas: cvA, antialias: true, alpha: true });
+  rA.setPixelRatio(Math.min(devicePixelRatio, 2));
+  scA = new THREE.Scene();
+  scA.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.9));
+  const s = new THREE.DirectionalLight(0xffffff, 0.55); s.position.set(600, 1400, 1200); scA.add(s);
+  grpA = new THREE.Group(); scA.add(grpA);
+  camA = new THREE.PerspectiveCamera(35, 1, 10, 200000);
+  const ptsA = new Map();
+  cvA.addEventListener("pointerdown", e => { cvA.setPointerCapture(e.pointerId); ptsA.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  cvA.addEventListener("pointermove", e => {
+    const p = ptsA.get(e.pointerId); if (!p) return;
+    if (ptsA.size === 2) { const [a, b] = [...ptsA.values()]; const d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY; const d1 = Math.hypot(a.x - b.x, a.y - b.y); if (d1 > 0) zoomA = Math.min(3, Math.max(.4, zoomA * d0 / d1)); }
+    else { yawA -= (e.clientX - p.x) * 0.008; pitchA = Math.min(1.35, Math.max(-0.2, pitchA + (e.clientY - p.y) * 0.006)); p.x = e.clientX; p.y = e.clientY; }
+    placeA();
+  });
+  cvA.addEventListener("pointerup", e => ptsA.delete(e.pointerId));
+  cvA.addEventListener("pointercancel", e => ptsA.delete(e.pointerId));
+  cvA.addEventListener("wheel", e => { e.preventDefault(); zoomA = Math.min(3, Math.max(.4, zoomA * (1 + e.deltaY * 0.001))); placeA(); }, { passive: false });
+  new ResizeObserver(resizeA).observe(cvA);
+  (function loopA(t) {
+    if (temAmb && rA) {
+      if (selMeshA && !reduce) { const k = 1 + .2 * Math.sin(t / 240); selMeshA.material.color.set(css("--red")).multiplyScalar(k); }
+      rA.render(scA, camA);
+    }
+    requestAnimationFrame(loopA);
+  })(0);
+}
+// só entram peças com posição REAL do ambiente (móvel real ou peça solta real); peça sem posição real está em
+// coordenada local e empilharia na origem — por isso fica fora da vista do ambiente.
+function temAmbiente() { return !!sel && movel && movel.real && !movel.solo && !movel.conjunto && ped.moveis.filter(m => m.real && m.pecas.some(q => q.box)).length > 1; }
+function montarAmbiente() {
+  grpA.clear(); meshesA = []; selMeshA = null;
+  const bb = new THREE.Box3();
+  const lista = ped.moveis.flatMap(m => m.pecas.filter(q => q.box && (m.real || q.real)).map(q => [q, m !== movel]));
+  for (const [p, outro] of lista) {
+    const [x0, x1, y0, y1, z0, z1] = p.box;
+    const g = new THREE.BoxGeometry(Math.max(x1 - x0, 1), Math.max(y1 - y0, 1), Math.max(z1 - z0, 1));
+    const isSel = sel && p.id === sel.id;
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(isSel ? css("--red") : outro ? css("--mdf") : corBase(p)), transparent: true,
+      opacity: isSel ? 1 : (outro ? .1 : .95), depthWrite: isSel || !outro }));
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: CONTORNO, transparent: true, opacity: outro ? .1 : .85 }));
+    m.add(e); grpA.add(m); meshesA.push(m); if (isSel) selMeshA = m;
+    bb.expandByPoint(new THREE.Vector3(x0, y0, z0)); bb.expandByPoint(new THREE.Vector3(x1, y1, z1));
+  }
+  if (bb.isEmpty()) bb.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(500, 500, 500));
+  bb.getCenter(centroA); raioA = Math.max(bb.getSize(new THREE.Vector3()).length() / 2, 200);
+  grpA.position.copy(centroA).multiplyScalar(-1);
+}
+function placeA() { const fit = raioA / Math.sin((camA.fov * Math.PI / 180) / 2) * Math.max(1, 0.95 / (camA.aspect || 1)); const d = fit * zoomA * 1.06; camA.position.set(Math.sin(yawA) * Math.cos(pitchA) * d, Math.sin(pitchA) * d, Math.cos(yawA) * Math.cos(pitchA) * d); camA.lookAt(0, 0, 0); }
+function resizeA() { if (!rA) return; const r = cvA.getBoundingClientRect(); if (!r.width) return; rA.setSize(r.width, r.height, false); camA.aspect = r.width / Math.max(r.height, 1); camA.updateProjectionMatrix(); placeA(); }
+function mostrarAmbiente() {
+  temAmb = temAmbiente();
+  document.body.classList.toggle("tem-ambiente", temAmb);
+  $("#paneAmb").hidden = !temAmb;
+  if (temAmb) { initA(); yawA = -0.75; pitchA = 0.52; zoomA = 1.12; montarAmbiente(); resizeA(); }
+}
+
 // ---------- dados ----------
 // O pedido guardado na memória vale 2 min: depois disso a próxima leitura busca de novo (o agente regenera o modelo
 // quando a regra muda e o montador não precisa fechar o app). Sem sinal, segue o que já tinha.
@@ -313,6 +379,8 @@ async function render() {
   else if (tp === "fundo") { yaw = -2.6; pitch = 0.35; }
   else if (tp === "base_inf" || tp === "rodape") { yaw = -0.45; pitch = 0.75; }
   else { yaw = -0.45; pitch = 0.5; }
+  // tela dividida: embaixo o ambiente inteiro do pedido (todos os móveis reais, peça lida em vermelho) quando há posição
+  mostrarAmbiente();
   resize();
   const idx = lst.indexOf(sel) + 1;
   $("#cnt").textContent = t("Pedido {0} · {1}", ped.pedido, conj ? t("Conjunto de {0} painéis soltos", lst.length) : tMovel(movel.nome)) + (sel && !movel.solo ? t(" · peça {0} de {1}", idx, lst.length) : "");
@@ -349,6 +417,7 @@ async function render() {
 $("#lista").addEventListener("click", e => { const r = e.target.closest(".row"); if (r) { irPeca(r.dataset.id); scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } });
 $("#lista").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.id) irPeca(e.target.dataset.id); });
 $("#bReset").onclick = () => { zoom = 1; yaw = -0.55; pitch = 0.32; placeCam(); };
+$("#bResetA").onclick = () => { zoomA = 1.12; yawA = -0.75; pitchA = 0.52; placeA(); };
 $("#bPortas").onclick = () => { portasOcultas = !portasOcultas; $("#bPortas").textContent = portasOcultas ? t("Mostrar portas") : t("Esconder portas"); paint(); };
 addEventListener("hashchange", render);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);

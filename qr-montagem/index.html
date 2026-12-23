@@ -48,7 +48,12 @@ h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:ba
 .stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
 @media (max-width:760px){.stage{grid-template-columns:1fr}}
 .view{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:340px;aspect-ratio:4/3.2;max-width:100%}
-#cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.view .pane{position:relative;width:100%;height:100%}
+#cv,#cvAmb{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.paneLbl{position:absolute;left:8px;top:7px;z-index:2;font:600 .7rem/1 var(--sans);color:var(--muted);background:color-mix(in srgb,var(--panel) 72%,transparent);padding:3px 8px;border-radius:7px;pointer-events:none;letter-spacing:.02em}
+body.tem-ambiente .view{display:flex;flex-direction:column}
+body.tem-ambiente .view .pane{flex:1 1 50%;height:50%;min-height:0}
+body.tem-ambiente .view .pane-amb{border-top:1px solid var(--line)}
 .hint{position:absolute;left:10px;bottom:8px;font-size:.72rem;color:var(--muted);font-family:var(--mono);pointer-events:none}
 .tools{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 10px;cursor:pointer}
@@ -330,10 +335,18 @@ body{padding-bottom:84px}
 
   <section class="stage">
     <div class="view">
-      <canvas id="cv" aria-label="Modelo 3D do móvel; arraste para girar"></canvas>
-      <div class="tools">
-        <button id="bPortas" type="button" data-i18n>Esconder portas</button>
-        <button id="bReset" type="button" data-i18n>Centralizar</button>
+      <div class="pane pane-mov">
+        <canvas id="cv" aria-label="Modelo 3D do móvel; arraste para girar"></canvas>
+        <span class="paneLbl" data-i18n>Móvel</span>
+        <div class="tools">
+          <button id="bPortas" type="button" data-i18n>Esconder portas</button>
+          <button id="bReset" type="button" data-i18n>Centralizar</button>
+        </div>
+      </div>
+      <div class="pane pane-amb" id="paneAmb" hidden>
+        <canvas id="cvAmb" aria-label="Modelo 3D do ambiente; a peça lida fica em vermelho"></canvas>
+        <span class="paneLbl" data-i18n>Ambiente</span>
+        <div class="tools"><button id="bResetA" type="button" data-i18n>Centralizar</button></div>
       </div>
       <div class="hint" data-i18n>arraste para girar · pinça ou roda para zoom · toque numa peça</div>
     </div>
