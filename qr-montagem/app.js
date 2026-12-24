@@ -156,22 +156,46 @@ function initA() {
     requestAnimationFrame(loopA);
   })(0);
 }
-// só entram peças com posição REAL do ambiente (móvel real ou peça solta real); peça sem posição real está em
-// coordenada local e empilharia na origem — por isso fica fora da vista do ambiente.
-function temAmbiente() { return !!sel && movel && movel.real && !movel.solo && !movel.conjunto && ped.moveis.filter(m => m.real && m.pecas.some(q => q.box)).length > 1; }
+// só entram peças com posição REAL do ambiente (móvel real ou peça solta real do projeto Promob); peça sem posição
+// real está em coordenada local e empilharia na origem — por isso fica fora da vista do ambiente. O móvel real e a
+// solta real vivem no MESMO espaço do projeto (as duas vêm da planta do Promob), por isso entram juntos na cena.
+// Mostra o ambiente quando há mais de uma "coisa" posicionada no projeto: vários módulos reais, OU (pedido misto)
+// um módulo real + soltas reais, OU várias soltas reais em grupos distintos. Um único módulo sozinho não tem o que
+// contextualizar (o ambiente seria igual ao detalhe de cima), então fica sem a tela dividida.
+function gruposSoltasReais() {
+  const real = ped.real || {};
+  return new Set(ped.moveis.filter(m => m.solo).flatMap(m => proprias(m)).filter(q => q.solo && real[q.id]).map(q => real[q.id].g));
+}
+function temAmbiente() {
+  if (!sel) return false;
+  const nMov = ped.moveis.filter(m => m.real && m.pecas.some(q => q.box)).length;
+  return nMov + gruposSoltasReais().size > 1;
+}
 function montarAmbiente() {
   grpA.clear(); meshesA = []; selMeshA = null;
   const bb = new THREE.Box3();
-  const lista = ped.moveis.flatMap(m => m.pecas.filter(q => q.box && (m.real || q.real)).map(q => [q, m !== movel]));
-  for (const [p, outro] of lista) {
-    const [x0, x1, y0, y1, z0, z1] = p.box;
+  const real = ped.real || {};
+  // a peça lida pode ser uma CÓPIA do conjunto: o vermelho segue a peça original (conjDe)
+  const selId = sel ? (sel.conjDe ? sel.conjDe.id : sel.id) : null;
+  const itens = [];   // {box, p, red, outro}
+  // módulos reais: cada peça na posição do projeto; sólido quando é o móvel que o montador está vendo
+  ped.moveis.filter(m => m.real).forEach(m => m.pecas.filter(q => q.box).forEach(q => {
+    const red = !!(sel && q.id === selId);
+    itens.push({ box: q.box, p: q, red, outro: !red && m !== movel });
+  }));
+  // soltas com posição real do projeto (d.real), agrupadas em conjunto ou sozinhas; sólidas quando são do conjunto lido
+  ped.moveis.filter(m => m.solo).forEach(m => proprias(m).filter(q => q.solo && real[q.id]).forEach(q => {
+    const red = !!(sel && q.id === selId), naConj = !!(q.conj && movel && q.conj === movel);
+    itens.push({ box: real[q.id].box, p: q, red, outro: !red && !naConj });
+  }));
+  for (const it of itens) {
+    const [x0, x1, y0, y1, z0, z1] = it.box;
     const g = new THREE.BoxGeometry(Math.max(x1 - x0, 1), Math.max(y1 - y0, 1), Math.max(z1 - z0, 1));
-    const isSel = sel && p.id === sel.id;
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(isSel ? css("--red") : outro ? css("--mdf") : corBase(p)), transparent: true,
-      opacity: isSel ? 1 : (outro ? .1 : .95), depthWrite: isSel || !outro }));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(it.red ? css("--red") : it.outro ? css("--mdf") : corBase(it.p)), transparent: true,
+      opacity: it.red ? 1 : (it.outro ? .1 : .95), depthWrite: it.red || !it.outro }));
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: CONTORNO, transparent: true, opacity: outro ? .1 : .85 }));
-    m.add(e); grpA.add(m); meshesA.push(m); if (isSel) selMeshA = m;
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: CONTORNO, transparent: true, opacity: it.outro ? .1 : .85 }));
+    m.add(e); grpA.add(m); meshesA.push(m); if (it.red) selMeshA = m;
     bb.expandByPoint(new THREE.Vector3(x0, y0, z0)); bb.expandByPoint(new THREE.Vector3(x1, y1, z1));
   }
   if (bb.isEmpty()) bb.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(500, 500, 500));
